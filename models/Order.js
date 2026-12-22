@@ -7,6 +7,7 @@ const itemSchema = new mongoose.Schema({
   size:       String,
   wireColor:  String,          // gold / silver finish
   decoWires:  [String],        // bespoke decorative wires
+  inspoImg:   String,          // customer's inspiration photo (data URL), bespoke only
   isCustom:   Boolean,
   customNote: String,          // full bespoke spec
   qty:        Number,

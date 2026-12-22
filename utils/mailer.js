@@ -26,7 +26,7 @@ function esc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
-function orderRows(order) {
+function orderRows(order, forAdmin) {
   return order.items.map(i => {
     // What the customer actually chose (includes swaps + shade, e.g. "Crystal Quartz (Light Blue)")
     const chosen = i.stone ? String(i.stone) : (i.stones && i.stones.length ? i.stones.join(', ') : '');
@@ -39,6 +39,7 @@ function orderRows(order) {
     if (i.wireColor) lines.push(`<div style="${rowStyle}">${lbl('Finish')}<strong>${esc(fmtFinish(i.wireColor))}</strong></div>`);
     if (i.size) lines.push(`<div style="${rowStyle}">${lbl('Size')}<strong>${esc(i.size)}</strong></div>`);
     if (i.decoWires && i.decoWires.length) lines.push(`<div style="${rowStyle}">${lbl('Decorative wire')}${esc(i.decoWires.map(w => String(w).replace('_', ' ')).join(', '))}</div>`);
+    if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
     if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(i.customNote)}</div>`);
 
     return `<tr>
@@ -50,6 +51,26 @@ function orderRows(order) {
       <td style="padding:8px 0;font-size:15px;color:#3d2f1f;text-align:right;vertical-align:top;white-space:nowrap;border-bottom:1px solid rgba(26,18,10,.06)">${fmt(i.price * i.qty)}</td>
     </tr>`;
   }).join('');
+}
+
+// Gmail and most mail apps block inline base64 pictures, so uploaded photos
+// (inspiration photos and Instapay proof) are sent as real attachments instead.
+function dataUriToAttachment(uri, name) {
+  const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(uri || '');
+  if (!match) return null;
+  const ext = match[1].split('/')[1].replace('jpeg', 'jpg').replace('+xml', '');
+  return { filename: `${name}.${ext}`, content: Buffer.from(match[2], 'base64') };
+}
+
+function orderAttachments(order) {
+  const files = [];
+  const proof = dataUriToAttachment(order.instapayScreenshot, `${order.ref}-payment-proof`);
+  if (proof) files.push(proof);
+  (order.items || []).forEach((i, idx) => {
+    const a = dataUriToAttachment(i.inspoImg, `${order.ref}-inspiration-${idx + 1}`);
+    if (a) files.push(a);
+  });
+  return files;
 }
 
 function promoRow(order) {
@@ -171,8 +192,8 @@ async function sendAdminNotification(order) {
       ${order.dueNow ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0">Due now</td><td class="dorra-text-gold" style="font-size:12px;color:#b8913c">${fmt(order.dueNow)}</td></tr>` : ''}
       ${order.instapayRef ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Instapay ref</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.instapayRef}</td></tr>` : ''}
     </table>
-    ${order.instapayScreenshot ? `<div style="text-align:left;margin-bottom:12px"><p class="dorra-text-dark-muted" style="font-size:11px;color:#7a6040;margin:0 0 6px">Payment proof:</p><img src="${order.instapayScreenshot}" alt="Payment proof" style="max-width:220px;display:block;border:1px solid rgba(26,18,10,.15)"/></div>` : ''}
-    <p style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b8913c;margin:8px 0 4px;text-align:left">Exact order</p><table width="100%" cellpadding="0" cellspacing="0" style="text-align:left">${orderRows(order)}${promoRow(order)}</table>
+    ${order.instapayScreenshot ? `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;margin:0 0 12px;text-align:left">Payment proof: <strong>attached to this email</strong></p>` : ''}
+    <p style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b8913c;margin:8px 0 4px;text-align:left">Exact order</p><table width="100%" cellpadding="0" cellspacing="0" style="text-align:left">${orderRows(order, true)}${promoRow(order)}</table>
     ${order.customer.notes ? `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;margin-top:12px;text-align:left">Notes: ${order.customer.notes}</p>` : ''}
   `);
 
@@ -180,6 +201,7 @@ async function sendAdminNotification(order) {
     from: FROM_ADMIN,
     to: ADMIN_EMAIL,
     reply_to: order.customer.email,
+    attachments: orderAttachments(order),
     subject: `New order ${order.ref} — ${fmt(order.total)} — ${order.customer.name}${order.mysteryGifts > 0 ? ' — PACK ' + order.mysteryGifts + ' GIFT' + (order.mysteryGifts > 1 ? 'S' : '') : ''}`,
     html,
   });
