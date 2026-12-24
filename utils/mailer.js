@@ -22,6 +22,9 @@ function fmtFinish(w) {
   return w;
 }
 
+// Internal stone ID "Crystal Quartz" is shown to customers as "Decorative Crystal".
+const dn = s => String(s == null ? '' : s).replace(/Crystal Quartz/g, 'Decorative Crystal');
+
 function esc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
@@ -29,8 +32,8 @@ function esc(v) {
 function orderRows(order, forAdmin) {
   return order.items.map(i => {
     // What the customer actually chose (includes swaps + shade, e.g. "Crystal Quartz (Light Blue)")
-    const chosen = i.stone ? String(i.stone) : (i.stones && i.stones.length ? i.stones.join(', ') : '');
-    const original = i.stones && i.stones.length ? i.stones.join(', ') : '';
+    const chosen = dn(i.stone ? String(i.stone) : (i.stones && i.stones.length ? i.stones.join(', ') : ''));
+    const original = dn(i.stones && i.stones.length ? i.stones.join(', ') : '');
     const rowStyle = 'font-size:12px;color:#3d2f1f;line-height:1.7';
     const lbl = t => `<span style="color:#7a6040">${t}:</span> `;
     const lines = [];
@@ -40,7 +43,7 @@ function orderRows(order, forAdmin) {
     if (i.size) lines.push(`<div style="${rowStyle}">${lbl('Size')}<strong>${esc(i.size)}</strong></div>`);
     if (i.decoWires && i.decoWires.length) lines.push(`<div style="${rowStyle}">${lbl('Decorative wire')}${esc(i.decoWires.map(w => String(w).replace('_', ' ')).join(', '))}</div>`);
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
-    if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(i.customNote)}</div>`);
+    if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(dn(i.customNote))}</div>`);
 
     return `<tr>
       <td style="padding:8px 0;font-size:15px;color:#3d2f1f;vertical-align:top;border-bottom:1px solid rgba(26,18,10,.06)">
