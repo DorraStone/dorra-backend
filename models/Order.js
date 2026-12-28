@@ -12,6 +12,10 @@ const itemSchema = new mongoose.Schema({
   customNote: String,          // full bespoke spec
   qty:        Number,
   price:      Number,
+  type:       String,      // Ring / Bracelet / Necklace ...
+  tins:       Number,      // Dorra tins to pack with this piece (free + paid)
+  oldWire:    Boolean,     // piece shown in the earlier, finer wire photo: made in the new thicker wire
+  freeTin:    Number,      // 1 if one of those tins is the free one
 }, { _id: false });
 
 const orderSchema = new mongoose.Schema({
@@ -23,6 +27,9 @@ const orderSchema = new mongoose.Schema({
   packaging: mongoose.Schema.Types.Mixed,
   shipping:  Number,
   subtotal:  Number,
+  tinCount:  Number,      // total Dorra tins to pack
+  tinFree:   Number,      // 1 if one is free (order has a bracelet/necklace)
+  tinFee:    Number,      // EGP charged for tins
   total:     Number,
   promoCode: String,
   discount:  Number,

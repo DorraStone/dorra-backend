@@ -2,9 +2,47 @@ const router  = require('express').Router();
 const Order   = require('../models/Order');
 const mailer  = require('../utils/mailer');
 
+// Dorra tins: EGP 75 each, except ONE free tin when the order has a bracelet or a necklace.
+// Recomputed here so the browser can never set its own tin price.
+const TIN_PRICE = 75;
+function applyTins(body) {
+  const items = Array.isArray(body.items) ? body.items : [];
+  const free = items.some(i => /bracelet|necklace/i.test(String(i.type || ''))) ? 1 : 0;
+  items.forEach(i => {
+    const q = Math.max(1, Math.floor(Number(i.qty) || 1));
+    let t = Math.floor(Number(i.tins) || 0);
+    if (!(t > 0) || /care/i.test(String(i.type || ''))) t = 0;
+    i.tins = Math.min(t, q);
+    i.freeTin = 0;
+  });
+  let sum = items.reduce((n, i) => n + i.tins, 0);
+  if (free) {
+    if (sum === 0) {
+      const target = items.find(i => /bracelet|necklace/i.test(String(i.type || '')));
+      target.tins = 1; sum = 1; target.freeTin = 1;
+    } else {
+      const chosen = items.find(i => i.tins > 0 && Number(i.freeTinClient) === 1) || items.find(i => i.tins > 0);
+      chosen.freeTin = 1;
+    }
+  }
+  const fee = Math.max(sum - free, 0) * TIN_PRICE;
+  const clientFee = Number(body.tinFee) || 0;
+  const delta = fee - clientFee;
+  if (delta !== 0) {
+    console.warn('Tin fee mismatch, correcting by', delta);
+    body.total = (Number(body.total) || 0) + delta;
+    if (Number(body.dueOnDelivery) > 0) body.dueOnDelivery += delta; else body.dueNow = (Number(body.dueNow) || 0) + delta;
+  }
+  body.tinCount = sum; body.tinFree = free; body.tinFee = fee;
+}
+
 // POST /api/orders — save a new order
 router.post('/', async (req, res) => {
   try {
+    // remember which piece the customer picked for the free tin before it is recomputed
+    (Array.isArray(req.body.items) ? req.body.items : []).forEach(i => { i.freeTinClient = i.freeTin; });
+    applyTins(req.body);
+    (req.body.items || []).forEach(i => { delete i.freeTinClient; });
     const order = new Order(req.body);
     await order.save();
 

@@ -45,6 +45,12 @@ function orderRows(order, forAdmin) {
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
     if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(dn(i.customNote))}</div>`);
 
+    if (i.oldWire) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7;font-style:italic">Made in our new, thicker wire. It will look different from the photo.</div>`);
+    if (i.tins > 0) {
+      const paid = i.tins - (i.freeTin || 0);
+      lines.push(`<div style="${rowStyle}">${lbl('Dorra tin')}<strong>${i.tins > 1 ? i.tins + ' tins' : '1 tin'}${i.freeTin ? (paid > 0 ? ' (1 free, ' + paid + ' at ' + fmt(75) + ' each)' : ' (free)') : ' (' + fmt(75) + ' each)'}</strong></div>`);
+    }
+
     return `<tr>
       <td style="padding:8px 0;font-size:15px;color:#3d2f1f;vertical-align:top;border-bottom:1px solid rgba(26,18,10,.06)">
         <span style="color:#3d2f1f;font-weight:600">${esc(i.name)} x${i.qty}</span>
@@ -78,6 +84,9 @@ function orderAttachments(order) {
 
 function promoRow(order) {
   let out = '';
+  if (order.tinCount > 0) {
+    out += `<tr><td style="padding:6px 0;font-size:13px;color:#7a6040">Dorra tin${order.tinCount > 1 ? 's x' + order.tinCount : ''}${order.tinFree && order.tinFee > 0 ? ' (1 free)' : ''}</td><td style="padding:6px 0;font-size:13px;color:#7a6040;text-align:right">${order.tinFee > 0 ? fmt(order.tinFee) : 'Free'}</td></tr>`;
+  }
   if (order.bfDiscount > 0) {
     out += `<tr><td style="padding:6px 0;font-size:13px;color:#b8913c">Black Friday - ${order.bfFreeCount > 1 ? order.bfFreeCount + ' pieces' : '1 piece'} on us</td><td style="padding:6px 0;font-size:13px;color:#b8913c;text-align:right">-${fmt(order.bfDiscount)}</td></tr>`;
   }
@@ -191,6 +200,7 @@ async function sendAdminNotification(order) {
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Email</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.email}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Address</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.address}, ${order.customer.city}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Payment</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.payment}</td></tr>
+      ${order.tinCount > 0 ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0;vertical-align:top">Pack tins</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${order.tinCount} Dorra tin${order.tinCount > 1 ? 's' : ''}</strong> (${order.tinFee > 0 ? fmt(order.tinFee) + ' charged' : 'free'}):<br>${(order.items || []).filter(i => i.tins > 0).map(i => esc(i.name) + (i.size ? ' (' + esc(i.size) + ')' : '') + ' - ' + i.tins + ' tin' + (i.tins > 1 ? 's' : '') + (i.freeTin ? ' (1 free)' : '')).join('<br>')}</td></tr>` : ''}
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Total</td><td class="dorra-text-dark" style="font-size:13px;color:#062318;font-weight:500">${fmt(order.total)}</td></tr>
       ${order.dueNow ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0">Due now</td><td class="dorra-text-gold" style="font-size:12px;color:#b8913c">${fmt(order.dueNow)}</td></tr>` : ''}
       ${order.instapayRef ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Instapay ref</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.instapayRef}</td></tr>` : ''}
