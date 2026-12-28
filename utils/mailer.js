@@ -47,7 +47,7 @@ function orderRows(order, forAdmin) {
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
     if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(dn(i.customNote))}</div>`);
 
-    if (/care/i.test(String(i.type || '')) && Number(i.price) === 0) lines.push(`<div style="${'font-size:12px;color:#3d2f1f;line-height:1.7'}"><strong>Copper Care Kit: FREE</strong> <span style="color:#7a6040">(free with orders over EGP 700)</span></div>`);
+    if (/care/i.test(String(i.type || '')) && Number(i.price) === 0) lines.push(`<div style="${'font-size:12px;color:#3d2f1f;line-height:1.7'}"><span style="color:#7a6040">Free with orders over EGP 700</span></div>`);
     if (i.swapDeposit) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7">Swapped stones: 40% deposit by InstaPay, the rest on delivery.</div>`);
     if (i.oldWire) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7;font-style:italic">Made in our new, thicker wire. It will look different from the photo.</div>`);
     if (i.tins > 0) {
