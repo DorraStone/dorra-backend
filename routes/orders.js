@@ -1,6 +1,10 @@
 const router  = require('express').Router();
 const Order   = require('../models/Order');
 const mailer  = require('../utils/mailer');
+const Stock   = require('../models/Stock');
+
+// ---- Limited small-batch pieces. Item name -> stock slug. A piece with no stock record counts as sold out (0).
+const LIMITED = { 'Mi Amore': 'mi-amore' };
 
 // ---- Delivery areas. To open a new area, add it to this one list (and to DELIVERY_AREAS at the top of the frontend App.jsx).
 const OTHER_AREA = 'Other area in Cairo';
@@ -111,8 +115,21 @@ router.post('/', async (req, res) => {
     (Array.isArray(req.body.items) ? req.body.items : []).forEach(i => { i.freeTinClient = i.freeTin; });
     applyTins(req.body);
     (req.body.items || []).forEach(i => { delete i.freeTinClient; });
+    // Limited small-batch pieces: take them from the stock first; refuse the order if there are not enough left.
+    const taken = [];
+    const want = {};
+    (req.body.items || []).forEach(i => { const s = LIMITED[i.name]; if (s) want[s] = (want[s] || 0) + Math.max(1, Math.floor(Number(i.qty) || 1)); });
+    for (const slug of Object.keys(want)) {
+      const got = await Stock.findOneAndUpdate({ slug, remaining: { $gte: want[slug] } }, { $inc: { remaining: -want[slug] } }, { new: true });
+      if (!got) {
+        for (const t of taken) await Stock.updateOne({ slug: t.slug }, { $inc: { remaining: t.n } });
+        return res.status(409).json({ error: 'Sorry, this piece has just sold out. DM us on Instagram for the next batch.', code: 'SOLD_OUT' });
+      }
+      taken.push({ slug, n: want[slug] });
+    }
     const order = new Order(req.body);
-    await order.save();
+    try { await order.save(); }
+    catch (saveErr) { for (const t of taken) await Stock.updateOne({ slug: t.slug }, { $inc: { remaining: t.n } }); throw saveErr; }
 
     // Send confirmation email to customer
     try {
@@ -137,6 +154,29 @@ router.post('/', async (req, res) => {
     console.error(err);
     res.status(500).json({ error: 'Failed to save order' });
   }
+});
+
+// GET /api/orders/stock — public: pieces left of each limited piece
+router.get('/stock', async (req, res) => {
+  try {
+    const docs = await Stock.find({ slug: { $in: Object.values(LIMITED) } });
+    const out = {};
+    Object.values(LIMITED).forEach(s => { out[s] = 0; });
+    docs.forEach(d => { out[d.slug] = d.remaining; });
+    res.json(out);
+  } catch (err) { res.status(500).json({ error: 'Failed to read stock' }); }
+});
+
+// PATCH /api/orders/stock/:slug — admin: set how many are available
+router.patch('/stock/:slug', async (req, res) => {
+  try {
+    if (req.headers['x-admin-secret'] !== process.env.ADMIN_SECRET) return res.status(401).json({ error: 'Unauthorized' });
+    if (!Object.values(LIMITED).includes(req.params.slug)) return res.status(404).json({ error: 'Unknown piece' });
+    const n = Math.floor(Number(req.body && req.body.remaining));
+    if (!(n >= 0) || n > 1000) return res.status(400).json({ error: 'Enter a number from 0 to 1000' });
+    const d = await Stock.findOneAndUpdate({ slug: req.params.slug }, { remaining: n }, { upsert: true, new: true });
+    res.json({ slug: d.slug, remaining: d.remaining });
+  } catch (err) { res.status(500).json({ error: 'Failed to set stock' }); }
 });
 
 // GET /api/orders — admin: get all orders
