@@ -16,6 +16,8 @@ const itemSchema = new mongoose.Schema({
   tins:       Number,      // Dorra tins to pack with this piece (free + paid)
   oldWire:    Boolean,     // piece shown in the earlier, finer wire photo: made in the new thicker wire
   tinKind:    String,      // 'black' (small, rings) or 'copper' (large, bracelets/necklaces)
+  swapDeposit: Boolean,    // swapped-stone piece: 40% deposit
+  freeKit:    Boolean,     // the automatic free Copper Care Kit (EGP 0)
   freeTin:    Number,      // 1 if one of those tins is the free one
 }, { _id: false });
 
@@ -23,7 +25,7 @@ const orderSchema = new mongoose.Schema({
   ref:      { type: String, unique: true },
   status:   { type: String, default: 'pending' },
   adminStatus: String,
-  customer: { name: String, phone: String, email: String, address: String, city: String, notes: String },
+  customer: { name: String, phone: String, email: String, address: String, city: String, area: String, areaOther: String, notes: String },
   items:    [itemSchema],
   packaging: mongoose.Schema.Types.Mixed,
   shipping:  Number,
@@ -32,6 +34,7 @@ const orderSchema = new mongoose.Schema({
   tinCopper: Number,      // large copper-coloured tins to pack
   tinBlack:  Number,      // small black tins to pack
   tinFree:   Number,      // 1 if one is free (order has a bracelet/necklace)
+  careKitFree: Number,    // 1 if the order got a free care kit
   tinFee:    Number,      // EGP charged for tins
   total:     Number,
   promoCode: String,

@@ -2,14 +2,73 @@ const router  = require('express').Router();
 const Order   = require('../models/Order');
 const mailer  = require('../utils/mailer');
 
-// Dorra tins. Small black tin = rings, large copper-coloured tin = bracelets and necklaces.
-// Every tin is EGP 75, except ONE free copper tin when the order has a bracelet or necklace (never for a ring).
+// ---- Delivery areas. To open a new area, add it to this one list (and to DELIVERY_AREAS at the top of the frontend App.jsx).
+const OTHER_AREA = 'Other area in Cairo';
+const DELIVERY_AREAS = ['Nasr City', 'Heliopolis', 'New Cairo (Tagamoa / 5th Settlement)', 'Madinaty', 'El Sherouk', 'El Rehab', 'Badr City', 'Maadi', 'Mokattam', 'Zamalek', 'Downtown Cairo', 'Shubra', '10th of Ramadan City', OTHER_AREA];
+const RAMADAN_AREA = '10th of Ramadan City';
+const shippingFor = a => (a === RAMADAN_AREA ? 50 : 70);
+function applyShipping(body) {
+  const want = shippingFor(body.customer && body.customer.area);
+  const have = Number(body.shipping) || 0;
+  if (have !== want) {
+    const d = want - have;
+    console.warn('Shipping mismatch, correcting by', d);
+    body.shipping = want;
+    body.total = (Number(body.total) || 0) + d;
+    if (Number(body.dueOnDelivery) > 0) body.dueOnDelivery += d; else body.dueNow = (Number(body.dueNow) || 0) + d;
+  }
+}
+function areaError(body) {
+  const c = body && body.customer;
+  if (!c || !DELIVERY_AREAS.includes(c.area)) return 'We currently deliver in Cairo and 10th of Ramadan City only. Please choose your delivery area.';
+  if (c.area === OTHER_AREA && !String(c.areaOther || '').trim()) return 'Please type your area in Cairo.';
+  return null;
+}
+
+// ---- Free Copper Care Kit: one kit is free when the JEWELRY (not tins, shipping or the kit) is over EGP 700.
+const KIT_FREE_OVER = 700;
+const KIT_PRICE = 150;
+function applyKit(body) {
+  const items = Array.isArray(body.items) ? body.items : [];
+  const isKit = i => /care/i.test(String(i.type || ''));
+  const jewelry = items.filter(i => !isKit(i)).reduce((n, i) => n + (Number(i.price) || 0) * (Number(i.qty) || 0), 0);
+  const eligible = jewelry > KIT_FREE_OVER ? 1 : 0;
+  // free kit units the browser claims vs what is allowed
+  const claimed = items.filter(i => isKit(i) && Number(i.price) === 0).reduce((n, i) => n + (Number(i.qty) || 0), 0);
+  let delta = 0;
+  if (claimed > eligible) {
+    // not allowed: charge the normal price for the extra free kits
+    let extra = claimed - eligible;
+    items.filter(i => isKit(i) && Number(i.price) === 0).forEach(i => {
+      const k = Math.min(extra, Number(i.qty) || 0);
+      if (k > 0) { extra -= k; i.price = KIT_PRICE; i.freeKit = false; delta += k * KIT_PRICE; }
+    });
+  } else if (claimed < eligible) {
+    const kits = items.filter(isKit);
+    if (kits.length) {
+      const k = kits[0];
+      if ((Number(k.qty) || 1) > 1) { k.qty -= 1; items.push({ ...k, qty: 1, price: 0, freeKit: true }); }
+      else { k.price = 0; k.freeKit = true; }
+      delta -= KIT_PRICE;
+    } else {
+      items.push({ name: 'Copper Care Kit', type: 'Care', qty: 1, price: 0, freeKit: true, stones: [], tins: 0, freeTin: 0 });
+    }
+  }
+  if (delta !== 0) {
+    console.warn('Care kit mismatch, correcting by', delta);
+    body.total = (Number(body.total) || 0) + delta;
+    if (Number(body.dueOnDelivery) > 0) body.dueOnDelivery += delta; else body.dueNow = (Number(body.dueNow) || 0) + delta;
+  }
+  body.careKitFree = eligible;
+}
+
+// ---- Dorra tins. Small black tin = rings, large copper-coloured tin = bracelets and necklaces.
+// Every tin is EGP 75, except ONE free copper tin when a bracelet/necklace has a tin (never for a ring).
 // Recomputed here so the browser can never set its own tin price.
 const TIN_PRICE = 75;
 const isGift = i => /bracelet|necklace/i.test(String(i.type || ''));
 function applyTins(body) {
   const items = Array.isArray(body.items) ? body.items : [];
-  const free = items.some(isGift) ? 1 : 0;
   items.forEach(i => {
     const q = Math.max(1, Math.floor(Number(i.qty) || 1));
     let t = Math.floor(Number(i.tins) || 0);
@@ -19,14 +78,12 @@ function applyTins(body) {
     i.freeTin = 0;
   });
   const gifts = items.filter(isGift);
-  let copper = gifts.reduce((n, i) => n + i.tins, 0);
+  const copper = gifts.reduce((n, i) => n + i.tins, 0);
   const black = items.filter(i => !isGift(i)).reduce((n, i) => n + i.tins, 0);
+  const free = copper > 0 ? 1 : 0;
   if (free) {
-    if (copper === 0) { gifts[0].tins = 1; gifts[0].freeTin = 1; copper = 1; }
-    else {
-      const chosen = gifts.find(i => i.tins > 0 && Number(i.freeTinClient) === 1) || gifts.find(i => i.tins > 0);
-      chosen.freeTin = 1;
-    }
+    const chosen = gifts.find(i => i.tins > 0 && Number(i.freeTinClient) === 1) || gifts.find(i => i.tins > 0);
+    chosen.freeTin = 1;
   }
   const fee = (black + Math.max(copper - free, 0)) * TIN_PRICE;
   const clientFee = Number(body.tinFee) || 0;
@@ -42,6 +99,14 @@ function applyTins(body) {
 // POST /api/orders — save a new order
 router.post('/', async (req, res) => {
   try {
+    // Only deliver to the areas on the list: no order is created and nothing is taken otherwise.
+    const aErr = areaError(req.body);
+    if (aErr) return res.status(400).json({ error: aErr, code: 'AREA_NOT_ALLOWED' });
+    // Pieces with swapped stones and bespoke pieces need a deposit: cash on delivery is not allowed for them.
+    const needsDeposit = (req.body.items || []).some(i => i.swapDeposit || i.isCustom);
+    if (needsDeposit && String(req.body.payment || '') === 'full_cod') return res.status(400).json({ error: 'Pieces with swapped stones need a 40% deposit by InstaPay. Please choose an InstaPay option.', code: 'DEPOSIT_REQUIRED' });
+    applyShipping(req.body);
+    applyKit(req.body);
     // remember which piece the customer picked for the free tin before it is recomputed
     (Array.isArray(req.body.items) ? req.body.items : []).forEach(i => { i.freeTinClient = i.freeTin; });
     applyTins(req.body);

@@ -24,6 +24,8 @@ function fmtFinish(w) {
 
 // Internal stone ID "Crystal Quartz" is shown to customers as "Decorative Crystal".
 const dn = s => String(s == null ? '' : s).replace(/Crystal Quartz/g, 'Decorative Crystal');
+// "Crystal Quartz (Ruby Red), Crystal Quartz (Ruby Red), ..." is shown once
+const uniq = s => [...new Set(String(s == null ? '' : s).split(',').map(t => t.trim()).filter(Boolean))].join(', ');
 
 function esc(v) {
   return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -32,8 +34,8 @@ function esc(v) {
 function orderRows(order, forAdmin) {
   return order.items.map(i => {
     // What the customer actually chose (includes swaps + shade, e.g. "Crystal Quartz (Light Blue)")
-    const chosen = dn(i.stone ? String(i.stone) : (i.stones && i.stones.length ? i.stones.join(', ') : ''));
-    const original = dn(i.stones && i.stones.length ? i.stones.join(', ') : '');
+    const chosen = dn(uniq(i.stone ? String(i.stone) : (i.stones && i.stones.length ? i.stones.join(', ') : '')));
+    const original = dn(uniq(i.stones && i.stones.length ? i.stones.join(', ') : ''));
     const rowStyle = 'font-size:12px;color:#3d2f1f;line-height:1.7';
     const lbl = t => `<span style="color:#7a6040">${t}:</span> `;
     const lines = [];
@@ -45,6 +47,8 @@ function orderRows(order, forAdmin) {
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
     if (i.isCustom && i.customNote) lines.push(`<div style="font-size:11px;color:#b8913c;margin-top:3px;font-style:italic;line-height:1.6">${lbl('Full bespoke spec')}${esc(dn(i.customNote))}</div>`);
 
+    if (/care/i.test(String(i.type || '')) && Number(i.price) === 0) lines.push(`<div style="${'font-size:12px;color:#3d2f1f;line-height:1.7'}"><strong>Copper Care Kit: FREE</strong> <span style="color:#7a6040">(free with orders over EGP 700)</span></div>`);
+    if (i.swapDeposit) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7">Swapped stones: 40% deposit by InstaPay, the rest on delivery.</div>`);
     if (i.oldWire) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7;font-style:italic">Made in our new, thicker wire. It will look different from the photo.</div>`);
     if (i.tins > 0) {
       const paid = i.tins - (i.freeTin || 0);
@@ -58,7 +62,7 @@ function orderRows(order, forAdmin) {
         ${i.isCustom ? ' <span style="color:#b8913c;font-size:10px;letter-spacing:.08em;text-transform:uppercase">&middot; Bespoke</span>' : ''}
         ${lines.join('')}
       </td>
-      <td style="padding:8px 0;font-size:15px;color:#3d2f1f;text-align:right;vertical-align:top;white-space:nowrap;border-bottom:1px solid rgba(26,18,10,.06)">${fmt(i.price * i.qty)}</td>
+      <td style="padding:8px 0;font-size:15px;color:#3d2f1f;text-align:right;vertical-align:top;white-space:nowrap;border-bottom:1px solid rgba(26,18,10,.06)">${Number(i.price) === 0 ? 'FREE' : fmt(i.price * i.qty)}</td>
     </tr>`;
   }).join('');
 }
@@ -100,6 +104,9 @@ function promoRow(order) {
   }
   if (order.mysteryGifts > 0) {
     out += `<tr><td style="padding:8px 0;font-size:14px;color:#062318;font-weight:600">&#127873; Mystery gift x${order.mysteryGifts} <span style="font-weight:400;color:#7a6040">(Black Friday - please pack ${order.mysteryGifts} gift${order.mysteryGifts > 1 ? 's' : ''})</span></td><td style="padding:8px 0;font-size:14px;color:#b8913c;text-align:right;font-weight:600">FREE</td></tr>`;
+  }
+  if (order.shipping > 0) {
+    out += `<tr><td style="padding:6px 0;font-size:13px;color:#7a6040">Shipping</td><td style="padding:6px 0;font-size:13px;color:#7a6040;text-align:right">${fmt(order.shipping)}</td></tr>`;
   }
   return out;
 }
@@ -203,6 +210,7 @@ async function sendAdminNotification(order) {
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0;width:120px">Customer</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.name}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Phone</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.phone}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Email</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.email}</td></tr>
+      <tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0">Delivery area</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${esc((order.customer && order.customer.area) || '')}${order.customer && order.customer.areaOther ? ': ' + esc(order.customer.areaOther) : ''}</strong></td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Address</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.address}, ${order.customer.city}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Payment</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.payment}</td></tr>
       ${order.tinCount > 0 ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0;vertical-align:top">Pack tins</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${order.tinCount} tin${order.tinCount > 1 ? 's' : ''}</strong>${order.tinCopper ? ' - ' + order.tinCopper + ' large copper-coloured' : ''}${order.tinBlack ? ' - ' + order.tinBlack + ' small black' : ''} (${order.tinFee > 0 ? fmt(order.tinFee) + ' charged' : 'free'}):<br>${(order.items || []).filter(i => i.tins > 0).map(i => esc(i.name) + (i.size ? ' (' + esc(i.size) + ')' : '') + ' - ' + i.tins + ' ' + ((i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'large copper-coloured' : 'small black') + ' tin' + (i.tins > 1 ? 's' : '') + (i.freeTin ? ' (1 free)' : '')).join('<br>')}</td></tr>` : ''}
