@@ -24,7 +24,7 @@ function applyShipping(body) {
 }
 function areaError(body) {
   const c = body && body.customer;
-  if (!c || !DELIVERY_AREAS.includes(c.area)) return 'We currently deliver in Cairo and 10th of Ramadan City only. Please choose your delivery area.';
+  if (!c || !DELIVERY_AREAS.includes(c.area)) return 'We currently deliver across Cairo. Choose your area at checkout.';
   if (c.area === OTHER_AREA && !String(c.areaOther || '').trim()) return 'Please type your area in Cairo.';
   return null;
 }

@@ -39,10 +39,11 @@ function orderRows(order, forAdmin) {
     const rowStyle = 'font-size:12px;color:#3d2f1f;line-height:1.7';
     const lbl = t => `<span style="color:#7a6040">${t}:</span> `;
     const lines = [];
-    const partMode = / to /.test(chosen) && /: /.test(chosen);
-    if (chosen) lines.push(`<div style="${rowStyle}">${lbl(partMode ? 'Stones changed' : 'Stones chosen')}<strong>${esc(chosen)}</strong></div>`);
+    const colourMode = /^Colour: /.test(chosen);
+    const partMode = colourMode || (/ to /.test(chosen) && /: /.test(chosen));
+    if (chosen) lines.push(`<div style="${rowStyle}">${lbl(colourMode ? 'Colour' : (partMode ? 'Stones changed' : 'Stones chosen'))}<strong>${esc(colourMode ? chosen.replace(/^Colour: /, '') : chosen)}</strong></div>`);
     if (!partMode && !i.isCustom && original && chosen && original !== chosen) lines.push(`<div style="font-size:11px;color:#9a8460;line-height:1.7">${lbl('Original design')}${esc(original)}</div>`);
-    if (i.wireColor) lines.push(`<div style="${rowStyle}">${lbl('Finish')}<strong>${esc(fmtFinish(i.wireColor))}</strong></div>`);
+    if (i.wireColor && !/care/i.test(String(i.type || ''))) lines.push(`<div style="${rowStyle}">${lbl('Finish')}<strong>${esc(fmtFinish(i.wireColor))}</strong></div>`);
     if (i.size) lines.push(`<div style="${rowStyle}">${lbl('Size')}<strong>${esc(i.size)}</strong></div>`);
     if (i.decoWires && i.decoWires.length) lines.push(`<div style="${rowStyle}">${lbl('Decorative wire')}${esc(i.decoWires.map(w => String(w).replace('_', ' ')).join(', '))}</div>`);
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
