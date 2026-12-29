@@ -43,7 +43,9 @@ function orderRows(order, forAdmin) {
     const partMode = colourMode || (/ to /.test(chosen) && /: /.test(chosen));
     if (chosen) lines.push(`<div style="${rowStyle}">${lbl(colourMode ? 'Colour' : (partMode ? 'Stones changed' : 'Stones chosen'))}<strong>${esc(colourMode ? chosen.replace(/^Colour: /, '') : chosen)}</strong></div>`);
     if (!partMode && !i.isCustom && original && chosen && original !== chosen) lines.push(`<div style="font-size:11px;color:#9a8460;line-height:1.7">${lbl('Original design')}${esc(original)}</div>`);
+    if (i.chain) lines.push(`<div style="${rowStyle}">${lbl('Chain')}<strong>${esc(i.chain)}</strong></div>`);
     if (i.wireColor && !/care/i.test(String(i.type || ''))) lines.push(`<div style="${rowStyle}">${lbl('Finish')}<strong>${esc(fmtFinish(i.wireColor))}</strong></div>`);
+    if (i.length) lines.push(`<div style="${rowStyle}">${lbl('Length')}<strong>${esc(i.length)}</strong></div>`);
     if (i.size) lines.push(`<div style="${rowStyle}">${lbl('Size')}<strong>${esc(i.size)}</strong></div>`);
     if (i.decoWires && i.decoWires.length) lines.push(`<div style="${rowStyle}">${lbl('Decorative wire')}${esc(i.decoWires.map(w => String(w).replace('_', ' ')).join(', '))}</div>`);
     if (i.isCustom) lines.push(`<div style="${rowStyle}">${lbl('Inspiration photo')}<strong>${i.inspoImg ? (forAdmin ? 'YES - attached to this email' : 'Received - thank you') : 'None'}</strong></div>`);
@@ -183,6 +185,8 @@ async function sendOrderConfirmation(order) {
       <p class="dorra-text-dark-body" style="font-size:13px;color:#3d2f1f;margin:0;line-height:1.7">${order.customer.address}, ${order.customer.city}</p>
     </div>
 
+    ${order.customer.notes ? `<div class="dorra-panel" style="background:#ede3d0;padding:14px 16px;margin-bottom:16px;text-align:left"><p class="dorra-text-dark-muted" style="font-size:11px;color:#7a6040;margin:0 0 4px;letter-spacing:0.12em;text-transform:uppercase">Your note</p><p class="dorra-text-dark-body" style="font-size:13px;color:#3d2f1f;margin:0;line-height:1.7">${esc(order.customer.notes)}</p></div>` : ''}
+
     ${order.payment === 'full_cod' ?
       `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;line-height:1.7">Payment method: <strong>Cash on Delivery</strong></p>` :
       order.instapayRef ?
@@ -222,7 +226,7 @@ async function sendAdminNotification(order) {
     </table>
     ${order.instapayScreenshot ? `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;margin:0 0 12px;text-align:left">Payment proof: <strong>attached to this email</strong></p>` : ''}
     <p style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b8913c;margin:8px 0 4px;text-align:left">Exact order</p><table width="100%" cellpadding="0" cellspacing="0" style="text-align:left">${orderRows(order, true)}${promoRow(order)}</table>
-    ${order.customer.notes ? `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;margin-top:12px;text-align:left">Notes: ${order.customer.notes}</p>` : ''}
+    ${order.customer.notes ? `<div style="margin-top:14px;padding:10px 12px;border:1px solid #b8913c;background:#fbf5e6;text-align:left"><div style="font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7a6040;margin-bottom:4px">Customer note</div><div style="font-size:14px;color:#3d2f1f;line-height:1.6"><strong>${esc(order.customer.notes)}</strong></div></div>` : ''}
   `);
 
   return resend.emails.send({

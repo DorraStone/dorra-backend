@@ -112,6 +112,8 @@ router.post('/', async (req, res) => {
     if (!/^01[0125]\d{8}$/.test(phoneLocal)) return res.status(400).json({ error: 'Enter an Egyptian mobile number, like 010 1234 5678.', code: 'PHONE_INVALID' });
     if (req.body.customer) req.body.customer.phone = phoneLocal;
     if (String(req.body.promoCode || '').split(',').filter(x => x.trim()).length > 1) return res.status(400).json({ error: 'Only one promo code can be used per order.', code: 'PROMO_LIMIT' });
+    // A thicker chain only comes in gold-toned.
+    if ((req.body.items || []).some(i => String(i.chain || '') === 'Thicker' && /silver/i.test(String(i.wireColor || '')))) return res.status(400).json({ error: 'The thicker chain only comes in gold-toned. Please choose the fine chain for silver-toned.', code: 'CHAIN_FINISH' });
     const needsDeposit = (req.body.items || []).some(i => i.swapDeposit || i.isCustom);
     if (needsDeposit && String(req.body.payment || '') === 'full_cod') return res.status(400).json({ error: 'Pieces with swapped stones need a 40% deposit by InstaPay. Please choose an InstaPay option.', code: 'DEPOSIT_REQUIRED' });
     applyShipping(req.body);

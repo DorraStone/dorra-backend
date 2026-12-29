@@ -5,6 +5,8 @@ const itemSchema = new mongoose.Schema({
   stone:      String,          // stones the customer chose, incl. swaps + shades
   stones:     [String],        // original design stones
   size:       String,
+  chain:      String,          // Nour: Thicker or Fine
+  length:     String,          // necklace length shown on the page
   wireColor:  String,          // gold / silver finish
   decoWires:  [String],        // bespoke decorative wires
   inspoImg:   String,          // customer's inspiration photo (data URL), bespoke only
