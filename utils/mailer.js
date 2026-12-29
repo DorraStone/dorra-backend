@@ -41,8 +41,10 @@ function orderRows(order, forAdmin) {
     const lines = [];
     const colourMode = /^Colour: /.test(chosen);
     const partMode = colourMode || (/ to /.test(chosen) && /: /.test(chosen));
-    if (chosen) lines.push(`<div style="${rowStyle}">${lbl(colourMode ? 'Colour' : (partMode ? 'Stones changed' : 'Stones chosen'))}<strong>${esc(colourMode ? chosen.replace(/^Colour: /, '') : chosen)}</strong></div>`);
-    if (!partMode && !i.isCustom && original && chosen && original !== chosen) lines.push(`<div style="font-size:11px;color:#9a8460;line-height:1.7">${lbl('Original design')}${esc(original)}</div>`);
+    const crystalOnly = /^Crystals: [^;]*$/.test(chosen);
+    if (crystalOnly) lines.push(`<div style="${rowStyle}">${lbl('Crystals')}<strong>${esc(chosen.replace(/^Crystals: /, ''))}</strong></div>`);
+    else if (chosen) lines.push(`<div style="${rowStyle}">${lbl(colourMode ? 'Colour' : (partMode ? 'Stones changed' : 'Stones chosen'))}<strong>${esc(colourMode ? chosen.replace(/^Colour: /, '') : chosen)}</strong></div>`);
+    if (!partMode && !crystalOnly && !i.isCustom && original && chosen && original !== chosen) lines.push(`<div style="font-size:11px;color:#9a8460;line-height:1.7">${lbl('Original design')}${esc(original)}</div>`);
     if (i.chain) lines.push(`<div style="${rowStyle}">${lbl('Chain')}<strong>${esc(i.chain)}</strong></div>`);
     if (i.wireColor && !/care/i.test(String(i.type || ''))) lines.push(`<div style="${rowStyle}">${lbl('Finish')}<strong>${esc(fmtFinish(i.wireColor))}</strong></div>`);
     if (i.length) lines.push(`<div style="${rowStyle}">${lbl('Length')}<strong>${esc(i.length)}</strong></div>`);
