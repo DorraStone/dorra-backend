@@ -111,6 +111,7 @@ router.post('/', async (req, res) => {
     const phoneLocal = phoneDigits.startsWith('+20') ? '0' + phoneDigits.slice(3) : phoneDigits.startsWith('0020') ? '0' + phoneDigits.slice(4) : phoneDigits;
     if (!/^01[0125]\d{8}$/.test(phoneLocal)) return res.status(400).json({ error: 'Enter an Egyptian mobile number, like 010 1234 5678.', code: 'PHONE_INVALID' });
     if (req.body.customer) req.body.customer.phone = phoneLocal;
+    if (String(req.body.promoCode || '').split(',').filter(x => x.trim()).length > 1) return res.status(400).json({ error: 'Only one promo code can be used per order.', code: 'PROMO_LIMIT' });
     const needsDeposit = (req.body.items || []).some(i => i.swapDeposit || i.isCustom);
     if (needsDeposit && String(req.body.payment || '') === 'full_cod') return res.status(400).json({ error: 'Pieces with swapped stones need a 40% deposit by InstaPay. Please choose an InstaPay option.', code: 'DEPOSIT_REQUIRED' });
     applyShipping(req.body);

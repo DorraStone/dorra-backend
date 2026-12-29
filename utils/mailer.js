@@ -68,7 +68,7 @@ function orderRows(order, forAdmin) {
 }
 
 // Gmail and most mail apps block inline base64 pictures, so uploaded photos
-// (inspiration photos and Instapay proof) are sent as real attachments instead.
+// (inspiration photos and InstaPay proof) are sent as real attachments instead.
 function dataUriToAttachment(uri, name) {
   const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(uri || '');
   if (!match) return null;
@@ -184,7 +184,7 @@ async function sendOrderConfirmation(order) {
     ${order.payment === 'full_cod' ?
       `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;line-height:1.7">Payment method: <strong>Cash on Delivery</strong></p>` :
       order.instapayRef ?
-      `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;line-height:1.7">Instapay reference <strong>${order.instapayRef}</strong> received. We will verify and confirm shortly.</p>` : ''
+      `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;line-height:1.7">InstaPay reference <strong>${order.instapayRef}</strong> received. We will verify and confirm shortly.</p>` : ''
     }
 
     <p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;line-height:1.8;margin-top:16px">
@@ -216,7 +216,7 @@ async function sendAdminNotification(order) {
       ${order.tinCount > 0 ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0;vertical-align:top">Pack tins</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${order.tinCount} tin${order.tinCount > 1 ? 's' : ''}</strong>${order.tinCopper ? ' - ' + order.tinCopper + ' large copper-coloured' : ''}${order.tinBlack ? ' - ' + order.tinBlack + ' small black' : ''} (${order.tinFee > 0 ? fmt(order.tinFee) + ' charged' : 'free'}):<br>${(order.items || []).filter(i => i.tins > 0).map(i => esc(i.name) + (i.size ? ' (' + esc(i.size) + ')' : '') + ' - ' + i.tins + ' ' + ((i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'large copper-coloured' : 'small black') + ' tin' + (i.tins > 1 ? 's' : '') + (i.freeTin ? ' (1 free)' : '')).join('<br>')}</td></tr>` : ''}
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Total</td><td class="dorra-text-dark" style="font-size:13px;color:#062318;font-weight:500">${fmt(order.total)}</td></tr>
       ${order.dueNow ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0">Due now</td><td class="dorra-text-gold" style="font-size:12px;color:#b8913c">${fmt(order.dueNow)}</td></tr>` : ''}
-      ${order.instapayRef ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Instapay ref</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.instapayRef}</td></tr>` : ''}
+      ${order.instapayRef ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">InstaPay ref</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.instapayRef}</td></tr>` : ''}
     </table>
     ${order.instapayScreenshot ? `<p class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;margin:0 0 12px;text-align:left">Payment proof: <strong>attached to this email</strong></p>` : ''}
     <p style="font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:#b8913c;margin:8px 0 4px;text-align:left">Exact order</p><table width="100%" cellpadding="0" cellspacing="0" style="text-align:left">${orderRows(order, true)}${promoRow(order)}</table>
