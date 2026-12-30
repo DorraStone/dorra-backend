@@ -56,10 +56,14 @@ function orderRows(order, forAdmin) {
     if (/care/i.test(String(i.type || '')) && Number(i.price) === 0) lines.push(`<div style="${'font-size:12px;color:#3d2f1f;line-height:1.7'}"><span style="color:#7a6040">Free with orders over EGP 700</span></div>`);
     if (i.swapDeposit) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7">Swapped stones: 40% deposit by InstaPay, the rest on delivery.</div>`);
     if (i.oldWire) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7;font-style:italic">Made in our new, thicker wire. It will look different from the photo.</div>`);
-    if (i.tins > 0) {
-      const paid = i.tins - (i.freeTin || 0);
-      const tinName = (i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'Large copper-coloured tin' : 'Small black tin';
-      lines.push(`<div style="${rowStyle}">${lbl('Tin')}<strong>${tinName}${i.tins > 1 ? ' x' + i.tins : ''}${i.freeTin ? (paid > 0 ? ' (1 free, ' + paid + ' at ' + fmt(75) + ' each)' : ' (free)') : ' (' + fmt(75) + ' each)'}</strong></div>`);
+    if (!/care/i.test(String(i.type || ''))) {
+      if (i.tins > 0) {
+        const paid = i.tins - (i.freeTin || 0);
+        const tinName = (i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'Large copper-coloured tin' : 'Small black tin';
+        lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>${tinName}${i.tins > 1 ? ' x' + i.tins : ''}${i.freeTin ? (paid > 0 ? ' (1 free, ' + paid + ' at ' + fmt(75) + ' each)' : ' (free)') : ' (' + fmt(75) + ' each)'}</strong></div>`);
+      } else {
+        lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>Dust bag</strong></div>`);
+      }
     }
 
     return `<tr>
@@ -219,6 +223,7 @@ async function sendAdminNotification(order) {
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Phone</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.phone}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Email</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.email}</td></tr>
       <tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0">Delivery area</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${esc((order.customer && order.customer.area) || '')}${order.customer && order.customer.areaOther ? ': ' + esc(order.customer.areaOther) : ''}</strong></td></tr>
+      <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Phone</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${esc(data.phone)}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Address</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.customer.address}, ${order.customer.city}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Payment</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${order.payment}</td></tr>
       ${order.tinCount > 0 ? `<tr><td class="dorra-text-gold" style="font-size:12px;color:#b8913c;padding:4px 0;vertical-align:top">Pack tins</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f"><strong>${order.tinCount} tin${order.tinCount > 1 ? 's' : ''}</strong>${order.tinCopper ? ' - ' + order.tinCopper + ' large copper-coloured' : ''}${order.tinBlack ? ' - ' + order.tinBlack + ' small black' : ''} (${order.tinFee > 0 ? fmt(order.tinFee) + ' charged' : 'free'}):<br>${(order.items || []).filter(i => i.tins > 0).map(i => esc(i.name) + (i.size ? ' (' + esc(i.size) + ')' : '') + ' - ' + i.tins + ' ' + ((i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'large copper-coloured' : 'small black') + ' tin' + (i.tins > 1 ? 's' : '') + (i.freeTin ? ' (1 free)' : '')).join('<br>')}</td></tr>` : ''}
@@ -295,6 +300,8 @@ async function sendRequestNotification(type, data) {
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Name</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${data.name || ''}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Address</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${data.address || ''}</td></tr>
       <tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Reason</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${data.reason || ''}</td></tr>
+      ${data.details ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Details</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">${esc(data.details)}</td></tr>` : ''}
+      ${data.photo ? `<tr><td class="dorra-text-dark-muted" style="font-size:12px;color:#7a6040;padding:4px 0">Photo</td><td class="dorra-text-dark-body" style="font-size:12px;color:#3d2f1f">attached to this email</td></tr>` : ''}
     </table>
   `);
 
@@ -303,6 +310,7 @@ async function sendRequestNotification(type, data) {
     to: ADMIN_EMAIL,
     subject: `New ${type} request${data.ref ? ' — ' + data.ref : ''}`,
     html,
+    attachments: data.photo ? [dataUriToAttachment(data.photo, `${data.ref || 'exchange'}-photo`)].filter(Boolean) : undefined,
   });
 }
 

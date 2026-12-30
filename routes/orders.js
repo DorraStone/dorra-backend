@@ -273,11 +273,12 @@ module.exports = router;
 router.post('/returns', async (req, res) => {
   try {
     const { ref, name, address, reason } = req.body;
+    const phone = String(req.body.phone || '').slice(0, 40);
     const Return = require('../models/Return');
-    const item = new Return({ ref, name, address, reason });
+    const item = new Return({ ref, name, phone, address, reason });
     await item.save();
     const mailer = require('../utils/mailer');
-    try { await mailer.sendRequestNotification('Return', { ref, name, address, reason }); } catch(e) {}
+    try { await mailer.sendRequestNotification('Return', { ref, name, phone, address, reason }); } catch(e) {}
     res.status(201).json({ success: true });
   } catch(err) {
     res.status(500).json({ error: 'Failed to submit return' });
@@ -288,11 +289,14 @@ router.post('/returns', async (req, res) => {
 router.post('/exchanges', async (req, res) => {
   try {
     const { ref, name, address, reason } = req.body;
+    const phone = String(req.body.phone || '').slice(0, 40);
+    const details = String(req.body.details || '').slice(0, 1000);
+    const photo = typeof req.body.photo === 'string' && req.body.photo.startsWith('data:image/') ? req.body.photo : '';
     const Exchange = require('../models/Exchange');
-    const item = new Exchange({ ref, name, address, reason });
+    const item = new Exchange({ ref, name, phone, address, reason, details, photo });
     await item.save();
     const mailer = require('../utils/mailer');
-    try { await mailer.sendRequestNotification('Exchange', { ref, name, address, reason }); } catch(e) {}
+    try { await mailer.sendRequestNotification('Exchange', { ref, name, phone, address, reason, details, photo }); } catch(e) {}
     res.status(201).json({ success: true });
   } catch(err) {
     res.status(500).json({ error: 'Failed to submit exchange' });
