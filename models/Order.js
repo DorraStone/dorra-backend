@@ -15,6 +15,7 @@ const itemSchema = new mongoose.Schema({
   qty:        Number,
   price:      Number,
   type:       String,      // Ring / Bracelet / Necklace ...
+  packaging:  String,          // how this piece is packed, as shown at checkout
   tins:       Number,      // Dorra tins to pack with this piece (free + paid)
   oldWire:    Boolean,     // piece shown in the earlier, finer wire photo: made in the new thicker wire
   tinKind:    String,      // 'black' (small, rings) or 'copper' (large, bracelets/necklaces)

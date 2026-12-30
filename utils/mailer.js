@@ -57,10 +57,14 @@ function orderRows(order, forAdmin) {
     if (i.swapDeposit) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7">Swapped stones: 40% deposit by InstaPay, the rest on delivery.</div>`);
     if (i.oldWire) lines.push(`<div style="font-size:12px;color:#7a6040;line-height:1.7;font-style:italic">Made in our new, thicker wire. It will look different from the photo.</div>`);
     if (!/care/i.test(String(i.type || ''))) {
-      if (i.tins > 0) {
+      if (i.packaging) {
+        lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>${esc(i.packaging)}</strong></div>`);
+      } else if (i.tins > 0) {
         const paid = i.tins - (i.freeTin || 0);
         const tinName = (i.tinKind === 'copper' || /bracelet|necklace/i.test(String(i.type || ''))) ? 'Large copper-coloured tin' : 'Small black tin';
         lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>${tinName}${i.tins > 1 ? ' x' + i.tins : ''}${i.freeTin ? (paid > 0 ? ' (1 free, ' + paid + ' at ' + fmt(75) + ' each)' : ' (free)') : ' (' + fmt(75) + ' each)'}</strong></div>`);
+      } else if (/bracelet|necklace/i.test(String(i.type || ''))) {
+        lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>Large copper-coloured tin</strong></div>`);
       } else {
         lines.push(`<div style="${rowStyle}">${lbl('Packaging')}<strong>Dust bag</strong></div>`);
       }
